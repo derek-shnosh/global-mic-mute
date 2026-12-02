@@ -8,7 +8,7 @@ A GNOME Shell extension that mutes every microphone at once, not just the defaul
 - **Unmute scope:** unmute either *all microphones* (default; microphones that appear afterwards follow the unmute) or *the active microphone only*. Mute always applies to every microphone.
 - **Shortcuts:** separate Toggle, Mute and Unmute shortcuts, set by pressing the keys in the preferences dialog. Use any combination; a disabled shortcut does nothing. Defaults: `Super+M` mutes, `Super+Alt+M` unmutes.
 - **Remember state** (optional): restore and enforce the last state at login. Off by default, so each login starts unmuted.
-- **Panel indicator and OSD** (optional): click the icon to toggle; the icon turns red when any usable microphone is live.
+- **Panel indicator and OSD** (optional): left-click the icon to toggle, right-click to open preferences; the icon turns red when any usable microphone is live. The OSD icon is red when muted and green when unmuted (can be switched to the theme's icons).
 - **Lock screen:** keeps running while the screen is locked, so microphones stay muted while you are away.
 
 Uses Gvc (GNOME's own mixer library) directly; no external commands.

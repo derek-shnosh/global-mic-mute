@@ -243,8 +243,12 @@ export default class GlobalMicMuteExtension extends Extension {
         this._indicator = new PanelMenu.Button(0.0, this.metadata.name, true);
         this._icon = new St.Icon({ style_class: 'system-status-icon' });
         this._indicator.add_child(this._icon);
-        this._indicator.connect('button-press-event', () => {
-            this._setMuted(!this._muted);
+        this._indicator.connect('button-press-event', (_actor, event) => {
+            const button = event.get_button();
+            if (button === Clutter.BUTTON_PRIMARY)
+                this._setMuted(!this._muted);
+            else if (button === Clutter.BUTTON_SECONDARY)
+                this.openPreferences();
             return Clutter.EVENT_STOP;
         });
         Main.panel.addToStatusArea(this.uuid, this._indicator);
