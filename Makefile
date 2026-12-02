@@ -17,7 +17,7 @@ uninstall:
 
 # Zip for extensions.gnome.org upload.
 pack:
-	gnome-extensions pack --force --extra-source=LICENSE .
+	gnome-extensions pack --force --extra-source=LICENSE --extra-source=icons .
 
 clean:
 	rm -f schemas/gschemas.compiled *.shell-extension.zip

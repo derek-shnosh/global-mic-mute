@@ -266,7 +266,11 @@ export default class GlobalMicMuteExtension extends Extension {
     }
 
     _showOsd() {
-        const icon = Gio.ThemedIcon.new(this._muted ? ICON_MUTED : ICON_LIVE);
+        // Full-color icons: the OSD would tint a symbolic icon with the theme color.
+        const file = this._muted ? 'mic-muted.svg' : 'mic-live.svg';
+        const icon = this._settings.get_boolean('colored-osd')
+            ? Gio.FileIcon.new(this.dir.get_child('icons').get_child(file))
+            : Gio.ThemedIcon.new(this._muted ? ICON_MUTED : ICON_LIVE);
         const mgr = Main.osdWindowManager;
         // GNOME 49 renamed show(monitorIndex, ...) to showAll(...).
         if (typeof mgr.showAll === 'function')

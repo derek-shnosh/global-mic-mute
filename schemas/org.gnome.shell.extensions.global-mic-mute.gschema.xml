@@ -63,5 +63,11 @@
       <description>Show the microphone OSD when the mute state is changed.</description>
     </key>
 
+    <key name="colored-osd" type="b">
+      <default>true</default>
+      <summary>Colored OSD icons</summary>
+      <description>Show the OSD icon in red when muted and green when unmuted. When false, use the theme's symbolic icons.</description>
+    </key>
+
   </schema>
 </schemalist>

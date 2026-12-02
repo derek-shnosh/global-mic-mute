@@ -11,6 +11,7 @@ const SWITCHES = [
     ['remember-state', 'Remember mute state across logins', 'When off, every login starts unmuted'],
     ['show-indicator', 'Show panel indicator', 'Click the icon to toggle mute'],
     ['show-osd', 'Show on-screen display', 'When a shortcut or click changes the state'],
+    ['colored-osd', 'Colored OSD icons', 'Red when muted, green when unmuted'],
 ];
 
 const UNMUTE_SCOPES = [
