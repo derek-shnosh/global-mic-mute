@@ -13,6 +13,16 @@ A GNOME Shell extension that mutes every microphone at once, not just the defaul
 
 Uses Gvc (GNOME's own mixer library) directly; no external commands.
 
+## Install
+
+Download the zip from the [latest release](https://github.com/derek-shnosh/global-mic-mute/releases/latest), or build it with `make pack`, then:
+
+```sh
+gnome-extensions install --force global-mic-mute@derek-shnosh.github.com.shell-extension.zip
+# log out and back in (Wayland), then:
+gnome-extensions enable global-mic-mute@derek-shnosh.github.com
+```
+
 ## Install (development)
 
 ```sh
