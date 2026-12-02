@@ -60,7 +60,7 @@ export default class GlobalMicMuteExtension extends Extension {
                 name,
                 this._settings,
                 Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-                Shell.ActionMode.ALL,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
                 () => this._onShortcut(name));
         }
 
@@ -75,6 +75,10 @@ export default class GlobalMicMuteExtension extends Extension {
     }
 
     disable() {
+        // unlock-dialog session mode: the extension stays enabled while the screen
+        // is locked so mute keeps being enforced (hotplugged mics, apps unmuting)
+        // while the user is away. The panel indicator is hidden while locked.
+        //
         // Mute state is deliberately left as-is: disabling the extension while
         // muted must not suddenly make microphones live.
         for (const name of SHORTCUTS)
@@ -141,16 +145,12 @@ export default class GlobalMicMuteExtension extends Extension {
     // The stream port's own 'available' flag folds "unknown" into false, so
     // the raw three-state value is read from the card's port list instead.
     _hasUsablePort(stream) {
-        try {
-            const port = stream.get_port();
-            if (!port)
-                return true;
-            const card = this._mixer.lookup_card_id(stream.get_card_index());
-            const cardPort = card?.get_ports().find(cp => cp.port === port.port);
-            return cardPort?.available !== PORT_AVAILABLE_NO;
-        } catch {
+        const port = stream.get_port();
+        if (!port)
             return true;
-        }
+        const card = this._mixer.lookup_card_id(stream.get_card_index());
+        const cardPort = card?.get_ports().find(cp => cp.port === port.port);
+        return cardPort?.available !== PORT_AVAILABLE_NO;
     }
 
     _usableSources() {
@@ -193,11 +193,8 @@ export default class GlobalMicMuteExtension extends Extension {
 
     _disconnectSources() {
         for (const [s, ids] of this._sources) {
-            for (const id of ids) {
-                try {
-                    s.disconnect(id);
-                } catch { }
-            }
+            for (const id of ids)
+                s.disconnect(id);
         }
         this._sources.clear();
     }
@@ -275,11 +272,6 @@ export default class GlobalMicMuteExtension extends Extension {
         const icon = this._settings.get_boolean('colored-osd')
             ? Gio.FileIcon.new(this.dir.get_child('icons').get_child(file))
             : Gio.ThemedIcon.new(this._muted ? ICON_MUTED : ICON_LIVE);
-        const mgr = Main.osdWindowManager;
-        // GNOME 49 renamed show(monitorIndex, ...) to showAll(...).
-        if (typeof mgr.showAll === 'function')
-            mgr.showAll(icon, null, null, -1);
-        else
-            mgr.show(-1, icon, null, null, -1);
+        Main.osdWindowManager.show(-1, icon, null, null, -1);
     }
 }
