@@ -1,7 +1,7 @@
 {
   "uuid": "global-mic-mute@derek-shnosh.github.com",
   "name": "Global Mic Mute",
-  "description": "Mute every microphone at once, not just the default, and keep them muted: sources that appear later (hotplugged mics, profile switches) or get unmuted by an app are muted again while mute is on. Configurable toggle, mute and unmute shortcuts, optional panel indicator and OSD, and an option to remember the mute state across logins. Inputs with no usable port (empty mic jacks) are ignored. Runs on the lock screen so microphones stay muted while you are away.",
+  "description": "Mute every microphone at once, not just the default, and keep them muted.\n\n* Mics that appear later (hotplug, profile switch) or get unmuted by an app are muted again while mute is on\n* Separate toggle, mute and unmute shortcuts\n* Optional panel indicator: left-click toggles, right-click opens settings\n* Optional OSD with red/green icons\n* Unmute all mics, or only the active one\n* Optionally remember the mute state across logins\n* Inputs with no usable port (empty mic jacks) are ignored\n* Mute stays enforced on the lock screen; shortcuts are off there",
   "shell-version": [
     "48"
   ],
@@ -11,5 +11,5 @@
     "unlock-dialog"
   ],
   "url": "https://github.com/derek-shnosh/global-mic-mute",
-  "version-name": "0.3.1"
+  "version-name": "0.3.2"
 }
