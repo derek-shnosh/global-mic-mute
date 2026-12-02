@@ -5,11 +5,11 @@ import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
-import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 const SWITCHES = [
     ['remember-state', 'Remember mute state across logins', 'When off, every login starts unmuted'],
-    ['show-indicator', 'Show panel indicator', 'Click the icon to toggle mute'],
+    ['show-indicator', 'Show panel indicator', 'Left-click toggles mute, right-click opens settings'],
     ['show-osd', 'Show on-screen display', 'When a shortcut or click changes the state'],
     ['colored-osd', 'Colored OSD icons', 'Red when muted, green when unmuted'],
 ];
@@ -82,8 +82,7 @@ export default class GlobalMicMutePrefs extends ExtensionPreferences {
         const settingsIds = [];
         const page = new Adw.PreferencesPage();
 
-        // --- behavior ------------------------------------------------------
-        const behavior = new Adw.PreferencesGroup({ title: 'Behavior' });
+        const behavior = new Adw.PreferencesGroup({title: 'Behavior'});
 
         const scopeRow = new Adw.ComboRow({
             title: 'Unmute applies to',
@@ -106,13 +105,12 @@ export default class GlobalMicMutePrefs extends ExtensionPreferences {
         behavior.add(scopeRow);
 
         for (const [key, title, subtitle] of SWITCHES) {
-            const row = new Adw.SwitchRow({ title, subtitle });
+            const row = new Adw.SwitchRow({title, subtitle});
             settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
             behavior.add(row);
         }
         page.add(behavior);
 
-        // --- shortcuts -----------------------------------------------------
         const shortcuts = new Adw.PreferencesGroup({
             title: 'Shortcuts',
             description: 'Click a shortcut to change it. Use any combination; a disabled shortcut does nothing.',
@@ -128,7 +126,7 @@ export default class GlobalMicMutePrefs extends ExtensionPreferences {
             sync();
             settingsIds.push(settings.connect(`changed::${key}`, sync));
 
-            const row = new Adw.ActionRow({ title, activatable: true });
+            const row = new Adw.ActionRow({title, activatable: true});
             row.add_suffix(label);
             row.connect('activated', () => {
                 captureShortcut(window, title, accel => {

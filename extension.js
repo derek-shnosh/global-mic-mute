@@ -11,7 +11,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
-import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const SHORTCUTS = ['toggle-shortcut', 'mute-shortcut', 'unmute-shortcut'];
 const ICON_MUTED = 'microphone-sensitivity-muted-symbolic';
@@ -44,7 +44,7 @@ export default class GlobalMicMuteExtension extends Extension {
         this._appearedAt = new Map();
         this._settled = false;
 
-        this._mixer = new Gvc.MixerControl({ name: this.metadata.name });
+        this._mixer = new Gvc.MixerControl({name: this.metadata.name});
         this._mixerIds = [
             this._mixer.connect('state-changed', (_c, state) => {
                 if (state === Gvc.MixerControlState.READY)
@@ -75,12 +75,9 @@ export default class GlobalMicMuteExtension extends Extension {
     }
 
     disable() {
-        // unlock-dialog session mode: the extension stays enabled while the screen
-        // is locked so mute keeps being enforced (hotplugged mics, apps unmuting)
-        // while the user is away. The panel indicator is hidden while locked.
-        //
-        // Mute state is deliberately left as-is: disabling the extension while
-        // muted must not suddenly make microphones live.
+        // Stays enabled on the lock screen (unlock-dialog session mode) so mute
+        // is still enforced while locked. Indicator and shortcuts are off there.
+        // Mute state is left as-is on disable so mics don't go live.
         for (const name of SHORTCUTS)
             Main.wm.removeKeybinding(name);
 
@@ -104,8 +101,6 @@ export default class GlobalMicMuteExtension extends Extension {
         this._destroyIndicator();
         this._settings = null;
     }
-
-    // --- intent ------------------------------------------------------------
 
     _onShortcut(name) {
         if (name === 'toggle-shortcut')
@@ -138,12 +133,9 @@ export default class GlobalMicMuteExtension extends Extension {
             this._showOsd();
     }
 
-    // --- sources -----------------------------------------------------------
-
-    // A source whose active port is "not available" (e.g. an empty mic jack)
-    // cannot capture and cannot hold a mute state, so it is ignored everywhere.
-    // The stream port's own 'available' flag folds "unknown" into false, so
-    // the raw three-state value is read from the card's port list instead.
+    // Skip sources whose active port is unavailable (e.g. empty mic jack), they
+    // can't capture or hold a mute state. The stream port's 'available' flag
+    // treats "unknown" as false, so check the card's port list instead.
     _hasUsablePort(stream) {
         const port = stream.get_port();
         if (!port)
@@ -204,11 +196,9 @@ export default class GlobalMicMuteExtension extends Extension {
         return t !== undefined && GLib.get_monotonic_time() - t < APPEAR_WINDOW_US;
     }
 
-    // While mute is on, any usable source that is (or becomes) live is muted
-    // again: new devices, profile switches, or an app unmuting it.
-    // While mute is off with unmute scope 'all', a source that just appeared
-    // (hotplug, profile switch) is unmuted to follow the others; sources are
-    // otherwise left alone, so a single mic can still be muted by hand.
+    // Muted: re-mute any source that goes live (hotplug, profile switch, apps).
+    // Unmuted with scope 'all': unmute sources that just appeared so they follow.
+    // Otherwise leave sources alone so a single mic can still be muted by hand.
     _applyIntent(stream) {
         if (!this._hasUsablePort(stream))
             return;
@@ -225,8 +215,6 @@ export default class GlobalMicMuteExtension extends Extension {
         return usable.length ? usable.every(s => s.is_muted) : this._muted;
     }
 
-    // --- UI ----------------------------------------------------------------
-
     _syncIndicator() {
         const want = this._settings.get_boolean('show-indicator') &&
             !Main.sessionMode.isLocked;
@@ -238,7 +226,7 @@ export default class GlobalMicMuteExtension extends Extension {
 
     _createIndicator() {
         this._indicator = new PanelMenu.Button(0.0, this.metadata.name, true);
-        this._icon = new St.Icon({ style_class: 'system-status-icon' });
+        this._icon = new St.Icon({style_class: 'system-status-icon'});
         this._indicator.add_child(this._icon);
         this._indicator.connect('button-press-event', (_actor, event) => {
             const button = event.get_button();
