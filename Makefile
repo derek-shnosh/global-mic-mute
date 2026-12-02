@@ -17,7 +17,7 @@ uninstall:
 
 # Zip for extensions.gnome.org upload.
 pack:
-	gnome-extensions pack --force --extra-source=LICENSE --extra-source=icons .
+	gnome-extensions pack --force --extra-source=LICENSE --extra-source=icons --extra-source=mixer.js --extra-source=indicator.js .
 
 clean:
 	rm -f schemas/gschemas.compiled *.shell-extension.zip

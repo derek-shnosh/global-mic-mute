@@ -1,59 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Global Mic Mute: mute every microphone at once and keep it that way.
 
-import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
-import GLib from 'gi://GLib';
-import Gvc from 'gi://Gvc';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
-import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {MicMixer} from './mixer.js';
+import {Indicator, showOsd} from './indicator.js';
+
 const SHORTCUTS = ['toggle-shortcut', 'mute-shortcut', 'unmute-shortcut'];
-const ICON_MUTED = 'microphone-sensitivity-muted-symbolic';
-const ICON_LIVE = 'microphone-sensitivity-high-symbolic';
-const LIVE_STYLE = 'color: #ff6b6b;';
-
-function isMonitor(stream) {
-    return (stream.get_name() ?? '').endsWith('.monitor');
-}
-
-// pa_port_available_t: 0 = unknown, 1 = no, 2 = yes.
-const PORT_AVAILABLE_NO = 1;
-
-// How long a newly appeared source keeps following an unmute. WirePlumber
-// restores a route's saved mute state shortly after the node appears, so the
-// unmute is re-applied for this window rather than only once.
-const APPEAR_WINDOW_US = 3 * GLib.USEC_PER_SEC;
 
 export default class GlobalMicMuteExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
-        this._muted = this._settings.get_boolean('remember-state') &&
+        const muted = this._settings.get_boolean('remember-state') &&
             this._settings.get_boolean('muted');
-        this._settings.set_boolean('muted', this._muted);
+        this._settings.set_boolean('muted', muted);
 
-        // Map<Gvc.MixerSource, handlerId[]>
-        this._sources = new Map();
-        // Map<Gvc.MixerSource, monotonic time it appeared>, only for sources
-        // that appeared after the initial sync (never those present at login).
-        this._appearedAt = new Map();
-        this._settled = false;
-
-        this._mixer = new Gvc.MixerControl({name: this.metadata.name});
-        this._mixerIds = [
-            this._mixer.connect('state-changed', (_c, state) => {
-                if (state === Gvc.MixerControlState.READY)
-                    this._syncSources();
-            }),
-            this._mixer.connect('stream-added', () => this._syncSources()),
-            this._mixer.connect('stream-removed', () => this._syncSources()),
-        ];
-        this._mixer.open();
+        this._mixer = new MicMixer(this.metadata.name, this._settings, muted,
+            () => this._updateIndicator());
 
         for (const name of SHORTCUTS) {
             Main.wm.addKeybinding(
@@ -71,7 +38,6 @@ export default class GlobalMicMuteExtension extends Extension {
 
         this._indicator = null;
         this._syncIndicator();
-        this._syncSources();
     }
 
     disable() {
@@ -88,178 +54,45 @@ export default class GlobalMicMuteExtension extends Extension {
             this._settings.disconnect(id);
         this._settingsIds = null;
 
-        this._disconnectSources();
-        this._sources = null;
-        this._appearedAt = null;
-
-        for (const id of this._mixerIds)
-            this._mixer.disconnect(id);
-        this._mixerIds = null;
-        this._mixer.close();
+        this._mixer.destroy();
         this._mixer = null;
 
-        this._destroyIndicator();
+        this._indicator?.destroy();
+        this._indicator = null;
         this._settings = null;
     }
 
     _onShortcut(name) {
         if (name === 'toggle-shortcut')
-            this._setMuted(!this._muted);
+            this._setMuted(!this._mixer.muted);
         else
             this._setMuted(name === 'mute-shortcut');
     }
 
-    _unmuteAll() {
-        return this._settings.get_string('unmute-scope') === 'all';
-    }
-
     _setMuted(muted) {
-        this._muted = muted;
         this._settings.set_boolean('muted', muted);
-        if (muted || this._unmuteAll()) {
-            for (const s of this._usableSources()) {
-                if (s.is_muted !== muted)
-                    s.change_is_muted(muted);
-            }
-        } else {
-            // Unmute scope 'active': only the default (selected) microphone.
-            const active = this._mixer.get_default_source();
-            if (active && this._sources.has(active) &&
-                this._hasUsablePort(active) && active.is_muted)
-                active.change_is_muted(false);
-        }
-        this._updateIcon();
+        this._mixer.setMuted(muted);
+        this._updateIndicator();
         if (this._settings.get_boolean('show-osd'))
-            this._showOsd();
-    }
-
-    // Skip sources whose active port is unavailable (e.g. empty mic jack), they
-    // can't capture or hold a mute state. The stream port's 'available' flag
-    // treats "unknown" as false, so check the card's port list instead.
-    _hasUsablePort(stream) {
-        const port = stream.get_port();
-        if (!port)
-            return true;
-        const card = this._mixer.lookup_card_id(stream.get_card_index());
-        const cardPort = card?.get_ports().find(cp => cp.port === port.port);
-        return cardPort?.available !== PORT_AVAILABLE_NO;
-    }
-
-    _usableSources() {
-        return [...this._sources.keys()].filter(s => this._hasUsablePort(s));
-    }
-
-    _syncSources() {
-        const known = new Set(this._sources.keys());
-        const now = GLib.get_monotonic_time();
-        const appearedAt = new Map();
-
-        this._disconnectSources();
-        for (const s of this._mixer.get_sources()) {
-            if (isMonitor(s))
-                continue;
-            if (known.has(s)) {
-                if (this._appearedAt.has(s))
-                    appearedAt.set(s, this._appearedAt.get(s));
-            } else if (this._settled) {
-                appearedAt.set(s, now);
-            }
-            const onChange = () => {
-                this._applyIntent(s);
-                this._updateIcon();
-            };
-            this._sources.set(s, [
-                s.connect('notify::is-muted', onChange),
-                s.connect('notify::port', onChange),
-            ]);
-        }
-        this._appearedAt = appearedAt;
-
-        for (const s of this._sources.keys())
-            this._applyIntent(s);
-
-        if (this._mixer.get_state() === Gvc.MixerControlState.READY)
-            this._settled = true;
-        this._updateIcon();
-    }
-
-    _disconnectSources() {
-        for (const [s, ids] of this._sources) {
-            for (const id of ids)
-                s.disconnect(id);
-        }
-        this._sources.clear();
-    }
-
-    _justAppeared(stream) {
-        const t = this._appearedAt.get(stream);
-        return t !== undefined && GLib.get_monotonic_time() - t < APPEAR_WINDOW_US;
-    }
-
-    // Muted: re-mute any source that goes live (hotplug, profile switch, apps).
-    // Unmuted with scope 'all': unmute sources that just appeared so they follow.
-    // Otherwise leave sources alone so a single mic can still be muted by hand.
-    _applyIntent(stream) {
-        if (!this._hasUsablePort(stream))
-            return;
-        if (this._muted) {
-            if (!stream.is_muted)
-                stream.change_is_muted(true);
-        } else if (stream.is_muted && this._unmuteAll() && this._justAppeared(stream)) {
-            stream.change_is_muted(false);
-        }
-    }
-
-    _allMuted() {
-        const usable = this._usableSources();
-        return usable.length ? usable.every(s => s.is_muted) : this._muted;
+            showOsd(muted, this._settings.get_boolean('colored-osd'), this.dir);
     }
 
     _syncIndicator() {
         const want = this._settings.get_boolean('show-indicator') &&
             !Main.sessionMode.isLocked;
-        if (want && !this._indicator)
-            this._createIndicator();
-        else if (!want && this._indicator)
-            this._destroyIndicator();
+        if (want && !this._indicator) {
+            this._indicator = new Indicator(this.uuid, this.metadata.name,
+                () => this._setMuted(!this._mixer.muted),
+                () => this.openPreferences());
+            this._updateIndicator();
+        } else if (!want && this._indicator) {
+            this._indicator.destroy();
+            this._indicator = null;
+        }
     }
 
-    _createIndicator() {
-        this._indicator = new PanelMenu.Button(0.0, this.metadata.name, true);
-        this._icon = new St.Icon({style_class: 'system-status-icon'});
-        this._indicator.add_child(this._icon);
-        this._indicator.connect('button-press-event', (_actor, event) => {
-            const button = event.get_button();
-            if (button === Clutter.BUTTON_PRIMARY)
-                this._setMuted(!this._muted);
-            else if (button === Clutter.BUTTON_SECONDARY)
-                this.openPreferences();
-            return Clutter.EVENT_STOP;
-        });
-        Main.panel.addToStatusArea(this.uuid, this._indicator);
-        this._updateIcon();
-    }
-
-    _destroyIndicator() {
-        this._indicator?.destroy();
-        this._indicator = null;
-        this._icon = null;
-    }
-
-    _updateIcon() {
-        if (!this._icon)
-            return;
-        const allMuted = this._allMuted();
-        this._icon.icon_name = allMuted ? ICON_MUTED : ICON_LIVE;
-        this._icon.set_style(allMuted ? '' : LIVE_STYLE);
-    }
-
-    _showOsd() {
-        // Full-color icons: the OSD would tint a symbolic icon with the theme color.
-        const file = this._muted ? 'mic-muted.svg' : 'mic-live.svg';
-        const icon = this._settings.get_boolean('colored-osd')
-            ? Gio.FileIcon.new(this.dir.get_child('icons').get_child(file))
-            : Gio.ThemedIcon.new(this._muted ? ICON_MUTED : ICON_LIVE);
-        Main.osdWindowManager.show(-1, icon, null, null, -1);
+    // The mixer reports changes from its constructor, before the indicator exists.
+    _updateIndicator() {
+        this._indicator?.update(this._mixer.allMuted());
     }
 }
