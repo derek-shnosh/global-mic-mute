@@ -2,6 +2,8 @@
 
 A GNOME Shell extension that mutes every microphone at once, not just the default one, and keeps them muted.
 
+![Global Mic Mute: OSD and panel icon, muted and unmuted](docs/screenshot.png)
+
 - **All sources:** every input is muted, not only the default.
 - **Enforced:** while mute is on, sources that appear later (hotplugged mics, a device switched to another profile such as S/PDIF) or that an app unmutes are muted again immediately.
 - **Dead inputs ignored:** inputs whose active port is unavailable (an empty mic jack) can't capture or hold a mute state, so they don't count.
