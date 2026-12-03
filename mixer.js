@@ -34,8 +34,14 @@ export class MicMixer {
                 if (state === Gvc.MixerControlState.READY)
                     this._syncSources();
             }),
-            this._mixer.connect('stream-added', () => this._syncSources()),
-            this._mixer.connect('stream-removed', () => this._syncSources()),
+            this._mixer.connect('stream-added', (_c, id) => {
+                if (this._mixer.lookup_stream_id(id) instanceof Gvc.MixerSource)
+                    this._syncSources();
+            }),
+            this._mixer.connect('stream-removed', (_c, id) => {
+                if ([...this._sources.keys()].some(s => s.get_id() === id))
+                    this._syncSources();
+            }),
         ];
         this._mixer.open();
         this._syncSources();
