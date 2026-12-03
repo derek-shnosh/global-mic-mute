@@ -86,7 +86,6 @@ export default class GlobalMicMutePrefs extends ExtensionPreferences {
 
         const scopeRow = new Adw.ComboRow({
             title: 'Unmute applies to',
-            subtitle: 'Mute always applies to every microphone',
             model: Gtk.StringList.new(UNMUTE_SCOPES.map(([, label]) => label)),
         });
         const syncScope = () => {
@@ -99,7 +98,6 @@ export default class GlobalMicMutePrefs extends ExtensionPreferences {
             const value = UNMUTE_SCOPES[scopeRow.selected][0];
             if (settings.get_string('unmute-scope') !== value)
                 settings.set_string('unmute-scope', value);
-            scopeRow.subtitle = UNMUTE_SCOPES[scopeRow.selected][2];
         });
         settingsIds.push(settings.connect('changed::unmute-scope', syncScope));
         behavior.add(scopeRow);
