@@ -44,7 +44,6 @@ export class MicMixer {
             }),
         ];
         this._mixer.open();
-        this._syncSources();
     }
 
     destroy() {

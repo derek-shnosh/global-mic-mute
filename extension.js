@@ -91,7 +91,6 @@ export default class GlobalMicMuteExtension extends Extension {
         }
     }
 
-    // The mixer reports changes from its constructor, before the indicator exists.
     _updateIndicator() {
         this._indicator?.update(this._mixer.allMuted());
     }
